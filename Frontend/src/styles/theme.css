@@ -1,0 +1,61 @@
+/* ==========================================================================
+   AUREVA — Furniture & Living
+   Brand Color Palette & Design Tokens (Tailwind CSS v4)
+   ========================================================================== */
+
+:root {
+  /* Mandatory Brand Colors */
+  --color-cream: #f4efe6;
+  --color-beige: #e4d5c2;
+  --color-walnut: #a47c59;
+  --color-deep-walnut: #684b38;
+  --color-charcoal: #29251f;
+  --color-white: #ffffff;
+
+  /* Semantic Aliases */
+  --bg-primary: var(--color-cream);
+  --bg-secondary: var(--color-beige);
+  --bg-surface: var(--color-white);
+  --text-primary: var(--color-charcoal);
+  --text-secondary: rgba(41, 37, 31, 0.72);
+  --text-muted: rgba(41, 37, 31, 0.54);
+  --accent-primary: var(--color-walnut);
+  --accent-dark: var(--color-deep-walnut);
+  --border-subtle: rgba(41, 37, 31, 0.12);
+  --border-strong: rgba(41, 37, 31, 0.24);
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Layout & Rhythm */
+  --container-max: 1440px;
+  --navbar-height: 84px;
+
+  /* Elevation (subtle luxury depth only) */
+  --shadow-subtle: 0 12px 32px rgba(41, 37, 31, 0.06);
+  --shadow-nav: 0 1px 0 rgba(41, 37, 31, 0.1);
+
+  /* Motion */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-base: 280ms var(--ease-editorial);
+}
+
+@theme {
+  /* Brand Colors */
+  --color-cream: #f4efe6;
+  --color-beige: #e4d5c2;
+  --color-walnut: #a47c59;
+  --color-deep-walnut: #684b38;
+  --color-charcoal: #29251f;
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Layout */
+  --max-width-site: 1440px;
+
+  /* Subtle Shadows */
+  --shadow-subtle: 0 12px 32px rgba(41, 37, 31, 0.06);
+}
