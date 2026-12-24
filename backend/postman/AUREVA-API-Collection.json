@@ -1,0 +1,355 @@
+{
+  "info": {
+    "name": "AUREVA – Furniture & Living API",
+    "description": "Complete backend API collection covering Steps 1–16 (Health, Auth, Products, Categories, Collections, Homepage & Hotspots, Offers, Cart, Wishlist, Addresses, Checkout/Razorpay/Webhooks, Orders, Account, Reviews, Contact, Newsletter, and Cloudinary Uploads). Authentication uses HttpOnly cookies stored automatically by Postman after Login/Register.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Health & Readiness",
+      "item": [
+        {
+          "name": "Health Check (Liveness)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/health" },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"message\": \"AUREVA API is running\",\n  \"data\": { \"status\": \"ok\", \"environment\": \"development\", \"uptimeSeconds\": 42 }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Readiness Check (MongoDB)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/health/ready" }
+        }
+      ]
+    },
+    {
+      "name": "2. Authentication",
+      "item": [
+        {
+          "name": "Register Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Aarav\",\n  \"lastName\": \"Mehta\",\n  \"email\": \"{{customerEmail}}\",\n  \"phone\": \"+91 98765 43210\",\n  \"password\": \"{{customerPassword}}\",\n  \"confirmPassword\": \"{{customerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/register"
+          }
+        },
+        {
+          "name": "Login (Sets HttpOnly Cookie)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{customerEmail}}\",\n  \"password\": \"{{customerPassword}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          },
+          "response": [
+            {
+              "name": "401 Invalid Credentials",
+              "status": "Unauthorized",
+              "code": 401,
+              "body": "{\n  \"success\": false,\n  \"message\": \"Invalid credentials\"\n}"
+            }
+          ]
+        },
+        { "name": "Get Current User", "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" } },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"firstName\": \"Aarav\",\n  \"phone\": \"+91 98765 00000\"\n}" },
+            "url": "{{baseUrl}}/api/auth/profile"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{customerPassword}}\",\n  \"newPassword\": \"<NEW_STRONG_PASSWORD>\",\n  \"confirmPassword\": \"<NEW_STRONG_PASSWORD>\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/change-password"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{customerEmail}}\"\n}" },
+            "url": "{{baseUrl}}/api/auth/forgot-password"
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"<RESET_TOKEN>\",\n  \"newPassword\": \"<NEW_STRONG_PASSWORD>\",\n  \"confirmPassword\": \"<NEW_STRONG_PASSWORD>\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/reset-password"
+          }
+        },
+        { "name": "Logout", "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout" } }
+      ]
+    },
+    {
+      "name": "3. Catalog (Products, Categories, Collections)",
+      "item": [
+        { "name": "List Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/products?page=1&limit=12&sort=featured" } },
+        { "name": "Featured Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/featured?limit=8" } },
+        { "name": "New Arrivals", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/new-arrivals?limit=4" } },
+        { "name": "Product Details", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/{{productSlug}}" } },
+        { "name": "Related Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/products/{{productSlug}}/related?limit=4" } },
+        { "name": "List Categories", "request": { "method": "GET", "url": "{{baseUrl}}/api/categories?page=1&limit=12" } },
+        { "name": "Category Details", "request": { "method": "GET", "url": "{{baseUrl}}/api/categories/{{categorySlug}}" } },
+        { "name": "Category Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/categories/{{categorySlug}}/products?page=1&limit=12" } },
+        { "name": "List Collections", "request": { "method": "GET", "url": "{{baseUrl}}/api/collections?page=1&limit=12" } },
+        { "name": "Featured Collections", "request": { "method": "GET", "url": "{{baseUrl}}/api/collections/featured?limit=6" } },
+        { "name": "Collection Details", "request": { "method": "GET", "url": "{{baseUrl}}/api/collections/{{collectionSlug}}" } },
+        { "name": "Collection Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/collections/{{collectionSlug}}/products?page=1&limit=12" } }
+      ]
+    },
+    {
+      "name": "4. Homepage & Offers",
+      "item": [
+        { "name": "Get Homepage Sections", "request": { "method": "GET", "url": "{{baseUrl}}/api/homepage" } },
+        { "name": "Get Interactive Hotspots", "request": { "method": "GET", "url": "{{baseUrl}}/api/homepage/hotspots" } },
+        { "name": "List Active Offers", "request": { "method": "GET", "url": "{{baseUrl}}/api/offers?page=1&limit=10" } },
+        { "name": "Featured Offers", "request": { "method": "GET", "url": "{{baseUrl}}/api/offers/featured" } },
+        { "name": "Offer Details", "request": { "method": "GET", "url": "{{baseUrl}}/api/offers/{{offerSlug}}" } },
+        { "name": "Offer Eligible Products", "request": { "method": "GET", "url": "{{baseUrl}}/api/offers/{{offerSlug}}/products" } }
+      ]
+    },
+    {
+      "name": "5. Cart, Wishlist & Addresses",
+      "item": [
+        { "name": "Get Cart", "request": { "method": "GET", "url": "{{baseUrl}}/api/cart" } },
+        {
+          "name": "Add Cart Item",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1,\n  \"selectedColor\": \"Sand Beige\",\n  \"selectedMaterial\": \"Boucle\"\n}" },
+            "url": "{{baseUrl}}/api/cart/items"
+          }
+        },
+        {
+          "name": "Update Cart Item",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"quantity\": 2\n}" },
+            "url": "{{baseUrl}}/api/cart/items/{{cartItemId}}"
+          }
+        },
+        { "name": "Remove Cart Item", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/cart/items/{{cartItemId}}" } },
+        { "name": "Clear Cart", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/cart" } },
+        { "name": "Get Wishlist", "request": { "method": "GET", "url": "{{baseUrl}}/api/wishlist" } },
+        {
+          "name": "Add Wishlist Item",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\"\n}" },
+            "url": "{{baseUrl}}/api/wishlist/items"
+          }
+        },
+        { "name": "Move Wishlist Item to Cart", "request": { "method": "POST", "url": "{{baseUrl}}/api/wishlist/items/{{productId}}/move-to-cart" } },
+        { "name": "List Addresses", "request": { "method": "GET", "url": "{{baseUrl}}/api/addresses" } },
+        {
+          "name": "Create Address",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Aarav Mehta\",\n  \"phone\": \"+91 98765 43210\",\n  \"addressLine1\": \"12 Walnut Grove\",\n  \"city\": \"Mumbai\",\n  \"state\": \"Maharashtra\",\n  \"postalCode\": \"400001\",\n  \"country\": \"India\",\n  \"addressType\": \"home\",\n  \"isDefault\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/addresses"
+          }
+        },
+        { "name": "Set Default Address", "request": { "method": "PATCH", "url": "{{baseUrl}}/api/addresses/{{addressId}}/default" } },
+        { "name": "Delete Address", "request": { "method": "DELETE", "url": "{{baseUrl}}/api/addresses/{{addressId}}" } }
+      ]
+    },
+    {
+      "name": "6. Checkout, Payments & Orders",
+      "item": [
+        {
+          "name": "Checkout Summary",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"deliveryMethod\": \"standard\",\n  \"paymentMethod\": \"online\"\n}" },
+            "url": "{{baseUrl}}/api/checkout/summary"
+          }
+        },
+        {
+          "name": "Create Razorpay Payment Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"deliveryMethod\": \"standard\"\n}" },
+            "url": "{{baseUrl}}/api/checkout/create-payment-order"
+          }
+        },
+        {
+          "name": "Verify Razorpay Payment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"razorpayOrderId\": \"<RAZORPAY_ORDER_ID>\",\n  \"razorpayPaymentId\": \"<RAZORPAY_PAYMENT_ID>\",\n  \"razorpaySignature\": \"<HMAC_SHA256_SIGNATURE>\",\n  \"checkoutReference\": \"<CHECKOUT_REFERENCE>\"\n}"
+            },
+            "url": "{{baseUrl}}/api/checkout/verify-payment"
+          }
+        },
+        {
+          "name": "Place COD Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"addressId\": \"{{addressId}}\",\n  \"deliveryMethod\": \"standard\"\n}" },
+            "url": "{{baseUrl}}/api/checkout/place-order"
+          }
+        },
+        { "name": "My Orders", "request": { "method": "GET", "url": "{{baseUrl}}/api/orders?page=1&limit=10" } },
+        { "name": "Order Details", "request": { "method": "GET", "url": "{{baseUrl}}/api/orders/{{orderId}}" } },
+        {
+          "name": "Cancel Order",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"reason\": \"Changed my mind\"\n}" },
+            "url": "{{baseUrl}}/api/orders/{{orderId}}/cancel"
+          }
+        },
+        { "name": "[Admin] List Orders", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/orders?page=1&limit=12" } },
+        {
+          "name": "[Admin] Update Order Status",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"orderStatus\": \"processing\",\n  \"note\": \"Dispatched to warehouse\"\n}" },
+            "url": "{{baseUrl}}/api/admin/orders/{{orderId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Account Dashboard",
+      "item": [
+        { "name": "Account Overview", "request": { "method": "GET", "url": "{{baseUrl}}/api/account/overview" } },
+        { "name": "Account Profile", "request": { "method": "GET", "url": "{{baseUrl}}/api/account/profile" } },
+        { "name": "Account Settings", "request": { "method": "GET", "url": "{{baseUrl}}/api/account/settings" } },
+        {
+          "name": "Update Account Settings",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"designJournal\": true,\n  \"smsDelivery\": false\n}" },
+            "url": "{{baseUrl}}/api/account/settings"
+          }
+        },
+        { "name": "Account Activity", "request": { "method": "GET", "url": "{{baseUrl}}/api/account/activity?page=1&limit=10&type=all" } }
+      ]
+    },
+    {
+      "name": "8. Reviews, Contact & Newsletter",
+      "item": [
+        { "name": "Product Reviews (Public)", "request": { "method": "GET", "url": "{{baseUrl}}/api/reviews/product/{{productId}}?sort=newest" } },
+        { "name": "Product Review Summary", "request": { "method": "GET", "url": "{{baseUrl}}/api/reviews/product/{{productId}}/summary" } },
+        {
+          "name": "Submit Review",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"rating\": 5,\n  \"title\": \"Timeless sofa\",\n  \"comment\": \"Warm tones and very comfortable for daily living.\"\n}" },
+            "url": "{{baseUrl}}/api/reviews"
+          }
+        },
+        {
+          "name": "[Admin] Moderate Review",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"approved\",\n  \"note\": \"Verified\"\n}" },
+            "url": "{{baseUrl}}/api/admin/reviews/{{reviewId}}/status"
+          }
+        },
+        {
+          "name": "Submit Contact Inquiry",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Ananya Sharma\",\n  \"email\": \"ananya@example.com\",\n  \"phone\": \"+91 98765 43210\",\n  \"subject\": \"Finish swatch inquiry\",\n  \"inquiryType\": \"Design Consultation\",\n  \"message\": \"Could you share walnut and cream bouclé finish details?\"\n}"
+            },
+            "url": "{{baseUrl}}/api/contact"
+          }
+        },
+        { "name": "[Admin] List Contact Messages", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/contact?page=1&limit=12" } },
+        {
+          "name": "Newsletter Subscribe",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"reader@example.com\"\n}" },
+            "url": "{{baseUrl}}/api/newsletter/subscribe"
+          }
+        },
+        {
+          "name": "Newsletter Unsubscribe",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"reader@example.com\"\n}" },
+            "url": "{{baseUrl}}/api/newsletter/unsubscribe"
+          }
+        },
+        { "name": "[Admin] Newsletter Stats", "request": { "method": "GET", "url": "{{baseUrl}}/api/admin/newsletter/stats" } }
+      ]
+    },
+    {
+      "name": "9. Cloudinary Uploads (Admin)",
+      "item": [
+        {
+          "name": "[Admin] Upload Single Image",
+          "request": {
+            "method": "POST",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "folder", "value": "products", "type": "text" },
+                { "key": "alt", "value": "Arlo Lounge Sofa", "type": "text" },
+                { "key": "image", "type": "file", "src": [] }
+              ]
+            },
+            "url": "{{baseUrl}}/api/uploads/image"
+          }
+        },
+        {
+          "name": "[Admin] Delete Image",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/uploads/image/{{cloudinaryPublicId}}" }
+        }
+      ]
+    }
+  ]
+}

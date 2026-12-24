@@ -1,0 +1,24 @@
+{
+  "id": "aureva-local-environment",
+  "name": "AUREVA – Local Environment",
+  "values": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "enabled": true },
+    { "key": "customerEmail", "value": "<CUSTOMER_EMAIL>", "enabled": true },
+    { "key": "customerPassword", "value": "<CUSTOMER_PASSWORD>", "enabled": true },
+    { "key": "adminEmail", "value": "<ADMIN_EMAIL>", "enabled": true },
+    { "key": "adminPassword", "value": "<ADMIN_PASSWORD>", "enabled": true },
+    { "key": "productId", "value": "<PRODUCT_OBJECT_ID>", "enabled": true },
+    { "key": "productSlug", "value": "arlo-lounge-sofa", "enabled": true },
+    { "key": "categorySlug", "value": "living-room", "enabled": true },
+    { "key": "collectionSlug", "value": "warm-minimalism", "enabled": true },
+    { "key": "offerSlug", "value": "<OFFER_SLUG>", "enabled": true },
+    { "key": "offerId", "value": "<OFFER_OBJECT_ID>", "enabled": true },
+    { "key": "addressId", "value": "<ADDRESS_OBJECT_ID>", "enabled": true },
+    { "key": "cartItemId", "value": "<CART_ITEM_OBJECT_ID>", "enabled": true },
+    { "key": "orderId", "value": "<ORDER_ID_OR_NUMBER>", "enabled": true },
+    { "key": "reviewId", "value": "<REVIEW_OBJECT_ID>", "enabled": true },
+    { "key": "contactId", "value": "<CONTACT_OBJECT_ID>", "enabled": true },
+    { "key": "cloudinaryPublicId", "value": "aureva%2Fproducts%2F<ASSET_ID>", "enabled": true }
+  ],
+  "_postman_variable_scope": "environment"
+}
