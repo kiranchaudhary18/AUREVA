@@ -6,6 +6,7 @@ import cartRoutes from './cartRoutes.js'
 import categoryRoutes from './categoryRoutes.js'
 import checkoutRoutes from './checkoutRoutes.js'
 import collectionRoutes from './collectionRoutes.js'
+import consultationRoutes from './consultationRoutes.js'
 import contactRoutes, { adminContactRoutes } from './contactRoutes.js'
 import healthRoutes from './healthRoutes.js'
 import homepageRoutes from './homepageRoutes.js'
@@ -43,5 +44,6 @@ router.use('/newsletter', newsletterRoutes)
 router.use('/admin/newsletter', adminNewsletterRoutes)
 router.use('/uploads', uploadRoutes)
 router.use('/visualizations', visualizationRoutes)
+router.use('/ai', consultationRoutes)
 
 export default router

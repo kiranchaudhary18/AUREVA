@@ -76,3 +76,9 @@ export const guestVisualizationRateLimiter = createRateLimiter({
   limit: 6,
   message: 'Guest preview limit reached. Please wait a few minutes or sign in for more previews.',
 })
+
+export const consultationRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 20,
+  message: 'Too many consultation messages. Please wait a moment and try again.',
+})
