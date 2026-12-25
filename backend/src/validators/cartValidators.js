@@ -81,3 +81,47 @@ export const mergeGuestCartSchema = z
       .default([]),
   })
   .strip()
+
+const bulkCartItemSchema = z
+  .object({
+    productId: z
+      .string({ required_error: 'productId is required' })
+      .trim()
+      .min(1, 'productId is required')
+      .max(160, 'productId is too long'),
+    variantId: z
+      .string()
+      .trim()
+      .max(64, 'variantId is too long')
+      .nullable()
+      .optional()
+      .default(null),
+    selectedColor: z
+      .string()
+      .trim()
+      .max(60, 'selectedColor cannot exceed 60 characters')
+      .optional()
+      .default(''),
+    selectedMaterial: z
+      .string()
+      .trim()
+      .max(80, 'selectedMaterial cannot exceed 80 characters')
+      .optional()
+      .default(''),
+    quantity: z.coerce
+      .number({ invalid_type_error: 'quantity must be a number' })
+      .int('quantity must be a positive integer')
+      .min(1, 'quantity must be at least 1')
+      .max(99, 'quantity cannot exceed 99 per item')
+      .default(1),
+  })
+  .strip()
+
+export const bulkAddCartSchema = z
+  .object({
+    items: z
+      .array(bulkCartItemSchema)
+      .min(1, 'Provide at least one item to add')
+      .max(50, 'Cannot bulk-add more than 50 items at once'),
+  })
+  .strip()

@@ -1,6 +1,7 @@
 import { HTTP_STATUS } from '../constants/httpStatus.js'
 import {
   addItemToCart,
+  bulkAddItemsToCart,
   clearUserCart,
   getCartForUser,
   mergeGuestCartItems,
@@ -72,6 +73,24 @@ export const mergeGuestCart = asyncHandler(async (req, res) => {
       result.mergedCount > 0
         ? 'Guest cart merged successfully'
         : 'Cart synchronized',
+    data: result,
+  })
+})
+
+export const bulkAddItems = asyncHandler(async (req, res) => {
+  const result = await bulkAddItemsToCart(req.authUserId, req.body.items)
+  const addedCount = result.addedItems.length
+  const issueCount =
+    result.unavailableItems.length + result.validationErrors.length
+
+  res.status(HTTP_STATUS.OK).json({
+    success: true,
+    message:
+      addedCount > 0 && issueCount === 0
+        ? `Added ${addedCount} item(s) to cart`
+        : addedCount > 0
+          ? `Added ${addedCount} item(s); ${issueCount} item(s) need attention`
+          : 'No items could be added to your cart',
     data: result,
   })
 })

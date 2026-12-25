@@ -496,3 +496,205 @@ export async function mergeGuestCartItems(userId, guestItems = []) {
     skippedItems,
   }
 }
+
+/**
+ * Bulk-adds multiple Dream Home items into the authenticated user's MongoDB cart.
+ * - Accepts ONLY productId, variantId, selectedColor, selectedMaterial, and quantity.
+ * - Completely ignores any frontend-submitted prices, totals, discounts, or stock claims.
+ * - Validates existence, active status, variant existence, color validity, and stock limits per item.
+ * - Supports partial success: valid items are saved even if other entries fail validation.
+ */
+export async function bulkAddItemsToCart(userId, items = []) {
+  const safeItems = Array.isArray(items) ? items : []
+  const addedItems = []
+  const unavailableItems = []
+  const validationErrors = []
+
+  if (safeItems.length === 0) {
+    const cart = await getCartForUser(userId)
+    return { cart, addedItems, unavailableItems, validationErrors }
+  }
+
+  const validObjectIds = []
+  for (const entry of safeItems) {
+    const rawId = String(entry?.productId || '').trim()
+    if (mongoose.Types.ObjectId.isValid(rawId)) {
+      validObjectIds.push(rawId)
+    }
+  }
+
+  const products =
+    validObjectIds.length > 0
+      ? await Product.find({ _id: { $in: validObjectIds } }).select(
+          `${CART_PRODUCT_SELECT} variants`,
+        )
+      : []
+
+  const productMap = new Map()
+  for (const prod of products) {
+    productMap.set(String(prod._id), prod)
+  }
+
+  let cart = await Cart.findOne({ user: userId })
+  if (!cart) {
+    cart = new Cart({ user: userId, items: [] })
+  }
+
+  let modified = false
+
+  for (const entry of safeItems) {
+    const rawId = String(entry?.productId || '').trim()
+    const rawVariantId = entry?.variantId ? String(entry.variantId).trim() : null
+    const requestedQty = Number(entry?.quantity)
+
+    if (!mongoose.Types.ObjectId.isValid(rawId)) {
+      validationErrors.push({
+        productId: rawId || '',
+        variantId: rawVariantId,
+        reason: 'Invalid product ID format.',
+      })
+      continue
+    }
+
+    if (!Number.isInteger(requestedQty) || requestedQty < 1 || requestedQty > 99) {
+      validationErrors.push({
+        productId: rawId,
+        variantId: rawVariantId,
+        reason: 'Quantity must be a whole number between 1 and 99.',
+      })
+      continue
+    }
+
+    const product = productMap.get(rawId)
+    if (!product || product.isActive === false) {
+      unavailableItems.push({
+        productId: rawId,
+        variantId: rawVariantId,
+        reason: 'Product not found or currently unavailable.',
+      })
+      continue
+    }
+
+    let availableStock = Number(product.stock || 0)
+    let unitPrice = Number(product.price || 0)
+    let canonicalColor = ''
+    let cleanMaterial = String(entry?.selectedMaterial || '').trim()
+    let matchedVariant = null
+
+    if (rawVariantId) {
+      const variants = Array.isArray(product.variants) ? product.variants : []
+      matchedVariant =
+        variants.find((v) => String(v._id) === rawVariantId) || null
+      if (!matchedVariant) {
+        unavailableItems.push({
+          productId: String(product._id),
+          variantId: rawVariantId,
+          name: product.name,
+          reason: 'Selected variant is no longer available. Please choose another option.',
+        })
+        continue
+      }
+      availableStock = Number(matchedVariant.stock || 0)
+      unitPrice = Math.max(0, Number(product.price || 0) + Number(matchedVariant.priceDelta || 0))
+      canonicalColor = String(matchedVariant.color || '').trim()
+      cleanMaterial = String(matchedVariant.material || cleanMaterial || '').trim()
+    } else if (entry?.selectedColor) {
+      const colors = Array.isArray(product.availableColors)
+        ? product.availableColors
+        : []
+      if (colors.length > 0) {
+        const matchedColor = colors.find(
+          (c) => normalizeVariant(c.name) === normalizeVariant(entry.selectedColor),
+        )
+        if (!matchedColor) {
+          validationErrors.push({
+            productId: String(product._id),
+            variantId: null,
+            name: product.name,
+            reason: `Colour "${entry.selectedColor}" is not an available option for ${product.name}.`,
+          })
+          continue
+        }
+        canonicalColor = matchedColor.name
+      } else {
+        canonicalColor = String(entry.selectedColor).trim()
+      }
+    }
+
+    if (availableStock <= 0) {
+      unavailableItems.push({
+        productId: String(product._id),
+        variantId: rawVariantId,
+        name: product.name,
+        reason: 'Currently out of stock.',
+      })
+      continue
+    }
+
+    const existingItem = cart.items.find((item) =>
+      sameVariant(item, {
+        productId: product._id,
+        selectedColor: canonicalColor,
+        selectedMaterial: cleanMaterial,
+      }),
+    )
+
+    const currentQty = existingItem ? Number(existingItem.quantity || 0) : 0
+    const remainingAllowed = availableStock - currentQty
+    if (remainingAllowed <= 0) {
+      unavailableItems.push({
+        productId: String(product._id),
+        variantId: rawVariantId,
+        name: product.name,
+        reason: `Already at max available stock (${availableStock}) in your cart.`,
+      })
+      continue
+    }
+
+    const qtyToAdd = Math.min(requestedQty, remainingAllowed)
+    if (existingItem) {
+      existingItem.quantity = currentQty + qtyToAdd
+    } else {
+      cart.items.push({
+        product: product._id,
+        quantity: qtyToAdd,
+        selectedColor: canonicalColor,
+        selectedMaterial: cleanMaterial,
+      })
+    }
+    modified = true
+
+    addedItems.push({
+      productId: String(product._id),
+      slug: product.slug,
+      variantId: matchedVariant ? String(matchedVariant._id) : null,
+      name: product.name,
+      selectedColor: canonicalColor,
+      selectedMaterial: cleanMaterial,
+      quantity: qtyToAdd,
+      partial: qtyToAdd < requestedQty,
+      unitPrice,
+    })
+
+    if (qtyToAdd < requestedQty) {
+      unavailableItems.push({
+        productId: String(product._id),
+        variantId: rawVariantId,
+        name: product.name,
+        reason: `Only ${qtyToAdd} of ${requestedQty} added due to available stock (${availableStock}).`,
+      })
+    }
+  }
+
+  if (modified) {
+    await cart.save()
+  }
+
+  const populated = await loadPopulatedCart(userId)
+  return {
+    cart: await buildCartResponse(populated),
+    addedItems,
+    unavailableItems,
+    validationErrors,
+  }
+}
