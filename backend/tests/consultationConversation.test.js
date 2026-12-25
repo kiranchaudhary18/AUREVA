@@ -9,10 +9,6 @@ import {
   sanitizeConversationState,
   toggleConversationOption,
 } from '../../Frontend/src/features/exploreHome/constants/conversationConfig.js'
-import {
-  CONSULTATION_AI_MODE,
-  sendConsultationMessage,
-} from '../../Frontend/src/features/exploreHome/services/consultationAIService.js'
 
 describe('AUREVA Virtual Home Visit – Step 9 Interactive Conversation', () => {
   it('defines all five required consultation questions with single/multi modes', () => {
@@ -84,14 +80,14 @@ describe('AUREVA Virtual Home Visit – Step 9 Interactive Conversation', () => 
     expect(summary[4].value).toBe('More Storage')
   })
 
-  it('keeps AI consultation adapter in scripted-only mode with zero API calls', async () => {
-    expect(CONSULTATION_AI_MODE).toBe('scripted')
-    const res = await sendConsultationMessage({ message: 'Suggest a sofa' })
-    expect(res.enabled).toBe(false)
-    expect(res.mode).toBe('scripted')
-    expect(res.message).toBeNull()
-
+  it('routes AI consultation solely through backend endpoint without navbar/footer links or frontend keys', () => {
+    const adapterSrc = fs.readFileSync(
+      'D:/AUREVA/Frontend/src/features/exploreHome/services/consultationAIService.js',
+      'utf8',
+    )
     const navSrc = fs.readFileSync('D:/AUREVA/Frontend/src/data/navigation.js', 'utf8')
+    expect(adapterSrc).toContain('/ai/consultation')
+    expect(adapterSrc).not.toMatch(/OPENAI_API_KEY|sk-/i)
     expect(navSrc).not.toContain('/explore-home')
   })
 })

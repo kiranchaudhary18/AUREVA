@@ -406,4 +406,35 @@ describe('AUREVA 3D Explore Home – End-to-End Integration & Data Integrity Aud
       .set('Cookie', cookieB)
     expect(crossDelete.status).toBe(404)
   })
+
+  it('destructures only exported StoreProvider keys across all exploreHome components', () => {
+    const providerSrc = fs.readFileSync('D:/AUREVA/Frontend/src/context/StoreProvider.jsx', 'utf8')
+    const walk = (dir) => {
+      const entries = fs.readdirSync(dir, { withFileTypes: true })
+      const files = []
+      for (const e of entries) {
+        const full = `${dir}/${e.name}`
+        if (e.isDirectory()) files.push(...walk(full))
+        else if (/\.(js|jsx)$/.test(e.name)) files.push(full)
+      }
+      return files
+    }
+
+    const destructureRegex = /const\s*\{([^}]+)\}\s*=\s*useStore\(\)/g
+    for (const file of walk('D:/AUREVA/Frontend/src/features/exploreHome')) {
+      const src = fs.readFileSync(file, 'utf8')
+      for (const match of src.matchAll(destructureRegex)) {
+        const keys = match[1]
+          .split(',')
+          .map((part) => part.trim().split(':')[0].trim())
+          .filter(Boolean)
+        for (const key of keys) {
+          expect(
+            providerSrc.includes(`${key},`) || providerSrc.includes(`${key}:`),
+            `Unknown useStore() key "${key}" in ${file}`,
+          ).toBe(true)
+        }
+      }
+    }
+  })
 })

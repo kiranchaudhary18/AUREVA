@@ -80,7 +80,7 @@ describe('AUREVA Virtual Home Visit – Step 3 Home Configuration', () => {
     // Exterior view without a selected layout redirects safely back to home-config
     expect(
       sanitizeExperienceState({
-        selectedExperience: EXPERIENCE_IDS.DREAM_HOME,
+        selectedExperience: EXPERIENCE_IDS.COMPLETE_HOME,
         selectedHomeType: null,
         selectedLayoutId: null,
         currentStage: VISIT_STAGES.EXTERIOR_VIEW,
@@ -90,13 +90,15 @@ describe('AUREVA Virtual Home Visit – Step 3 Home Configuration', () => {
     // Exterior view WITH valid experience + home type + layoutId is preserved
     expect(
       sanitizeExperienceState({
-        selectedExperience: EXPERIENCE_IDS.DREAM_HOME,
+        selectedExperience: EXPERIENCE_IDS.COMPLETE_HOME,
         selectedHomeType: HOME_TYPES.BHK_3,
         selectedLayoutId: 'layout-3bhk-family',
         currentStage: VISIT_STAGES.EXTERIOR_VIEW,
       }),
     ).toEqual({
-      selectedExperience: EXPERIENCE_IDS.DREAM_HOME,
+      selectedExperience: EXPERIENCE_IDS.COMPLETE_HOME,
+      customSpaceName: '',
+      selectedAt: null,
       selectedHomeType: HOME_TYPES.BHK_3,
       selectedLayoutId: 'layout-3bhk-family',
       selectedRoom: null,
