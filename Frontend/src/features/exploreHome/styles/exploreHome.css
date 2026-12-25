@@ -1,0 +1,25 @@
+/* Full-viewport isolated styling helpers for AUREVA Explore Home (Step 3) */
+
+.explore-home-stage {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 540px;
+  overflow: hidden;
+  background-color: #ede6da;
+  touch-action: none;
+}
+
+.explore-home-canvas-wrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.explore-home-canvas-wrap canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+}
