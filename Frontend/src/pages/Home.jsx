@@ -6,6 +6,7 @@ import { BenefitsSection } from '../components/home/BenefitsSection'
 import { BrandIntroduction } from '../components/home/BrandIntroduction'
 import { CategorySection } from '../components/home/CategorySection'
 import { EditorialBanner } from '../components/home/EditorialBanner'
+import { ExploreHomePromo } from '../components/home/ExploreHomePromo'
 import { FeaturedProducts } from '../components/home/FeaturedProducts'
 import { HeroSection } from '../components/home/HeroSection'
 import { InspirationSection } from '../components/home/InspirationSection'
@@ -100,6 +101,7 @@ export function Home() {
       <EditorialBanner image={editorialImg} />
       <NewArrivals products={newArrivals} />
       <InspirationSection stories={INSPIRATION_STORIES} />
+      <ExploreHomePromo />
       <BenefitsSection />
       <Testimonials />
       <Newsletter />

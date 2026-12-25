@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ChevronDown,
   Heart,
@@ -20,6 +20,20 @@ import { BrandLogo } from '../common/BrandLogo'
 import { Container } from '../common/Container'
 
 const EDITORIAL_EASE = [0.22, 1, 0.36, 1]
+const ANNOUNCEMENT_INTERVAL_MS = 3500
+
+const ANNOUNCEMENT_ITEMS = [
+  {
+    id: 'collection',
+    text: BRAND.announcement,
+    to: '/collections',
+  },
+  {
+    id: 'explore-3d-home',
+    text: 'EXPLORE 3D HOME — STEP INSIDE YOUR DREAM SPACE →',
+    to: '/explore-home',
+  },
+]
 
 export function Navbar() {
   const { pathname } = useLocation()
@@ -41,8 +55,21 @@ export function Navbar() {
 
   const [searchQuery, setSearchQuery] = useState('')
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
+  const [announcementIndex, setAnnouncementIndex] = useState(0)
+  const [isAnnouncementPaused, setIsAnnouncementPaused] = useState(false)
+  const prefersReducedMotion = useReducedMotion()
   const searchInputRef = useRef(null)
   const accountMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (isAnnouncementPaused || ANNOUNCEMENT_ITEMS.length <= 1) return undefined
+    const timer = window.setInterval(() => {
+      setAnnouncementIndex((prev) => (prev + 1) % ANNOUNCEMENT_ITEMS.length)
+    }, ANNOUNCEMENT_INTERVAL_MS)
+    return () => window.clearInterval(timer)
+  }, [isAnnouncementPaused])
+
+  const activeAnnouncement = ANNOUNCEMENT_ITEMS[announcementIndex]
 
   useLockBodyScroll(isMobileMenuOpen)
 
@@ -106,20 +133,35 @@ export function Navbar() {
 
   return (
     <>
-      {/* Section 1: Slim Deep Walnut Announcement Bar */}
+      {/* Section 1: Slim Deep Walnut Vertically Rotating Announcement Bar */}
       <motion.div
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.65, ease: EDITORIAL_EASE }}
-        className="bg-deep-walnut text-cream"
+        onMouseEnter={() => setIsAnnouncementPaused(true)}
+        onMouseLeave={() => setIsAnnouncementPaused(false)}
+        onFocus={() => setIsAnnouncementPaused(true)}
+        onBlur={() => setIsAnnouncementPaused(false)}
+        className="overflow-hidden bg-deep-walnut text-cream"
       >
-        <Container className="flex min-h-[34px] items-center justify-center py-1.5">
-          <Link
-            to="/collections"
-            className="text-center font-sans text-[10px] font-medium uppercase tracking-[0.22em] text-cream/95 transition-opacity duration-300 hover:opacity-80 sm:text-[10.5px]"
-          >
-            {BRAND.announcement}
-          </Link>
+        <Container className="relative flex h-[34px] items-center justify-center overflow-hidden">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={activeAnnouncement.id}
+              initial={prefersReducedMotion ? { opacity: 0 } : { y: '100%', opacity: 0 }}
+              animate={{ y: '0%', opacity: 1 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { y: '-100%', opacity: 0 }}
+              transition={{ duration: prefersReducedMotion ? 0.15 : 0.42, ease: EDITORIAL_EASE }}
+              className="flex w-full items-center justify-center"
+            >
+              <Link
+                to={activeAnnouncement.to}
+                className="truncate text-center font-sans text-[10px] font-medium uppercase tracking-[0.22em] text-cream/95 transition-opacity duration-300 hover:opacity-80 sm:text-[10.5px]"
+              >
+                {activeAnnouncement.text}
+              </Link>
+            </motion.div>
+          </AnimatePresence>
         </Container>
       </motion.div>
 

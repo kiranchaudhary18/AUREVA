@@ -9,6 +9,7 @@ import { ALL_PRODUCTS } from '../data/products'
 import { extractApiError } from '../services/api'
 import {
   addCartItem,
+  bulkAddCartItems,
   clearCartRequest,
   removeCartItem,
   updateCartItem,
@@ -150,6 +151,8 @@ export function StoreProvider({ children }) {
   const [cartItems, setCartItems] = useState(() =>
     hydrateGuestCart(readGuestCart(), buildProductLookup(ALL_PRODUCTS)),
   )
+  const cartItemsRef = useRef(cartItems)
+  cartItemsRef.current = cartItems
   const [backendCartSummary, setBackendCartSummary] = useState(null)
   const [savedItems, setSavedItems] = useState(() => {
     const stored = readJSON(SAVED_STORAGE_KEY, [])
@@ -458,8 +461,9 @@ export function StoreProvider({ children }) {
   const addToCart = useCallback(
     async (product, quantity = 1) => {
       if (product.inStock === false) {
-        showToast(`${product.name} is currently out of stock`)
-        return
+        const message = `${product.name} is currently out of stock`
+        showToast(message)
+        return { ok: false, reason: 'out_of_stock', error: message }
       }
 
       const qtyToAdd = Math.max(1, quantity)
@@ -469,7 +473,9 @@ export function StoreProvider({ children }) {
       if (isAuthActive && mongoId) {
         const myEpoch = authEpochRef.current
         const lockKey = `add:${mongoId}:${product.selectedColor || ''}:${product.selectedMaterial || ''}`
-        if (inFlightKeysRef.current.has(lockKey)) return
+        if (inFlightKeysRef.current.has(lockKey)) {
+          return { ok: false, duplicate: true, error: 'Request already in progress.' }
+        }
         inFlightKeysRef.current.add(lockKey)
         try {
           const res = await addCartItem({
@@ -478,16 +484,22 @@ export function StoreProvider({ children }) {
             selectedColor: product.selectedColor || '',
             selectedMaterial: product.selectedMaterial || '',
           })
-          if (authEpochRef.current !== myEpoch) return
+          if (authEpochRef.current !== myEpoch) {
+            return { ok: false, stale: true }
+          }
           applyBackendCartPayload(res?.data?.cart)
           showToast(`Added ${product.name} to your cart`)
+          return { ok: true }
         } catch (err) {
-          if (authEpochRef.current !== myEpoch) return
-          showToast(extractApiError(err, 'Unable to add item to cart.'))
+          if (authEpochRef.current !== myEpoch) {
+            return { ok: false, stale: true }
+          }
+          const message = extractApiError(err, 'Unable to add item to cart.')
+          showToast(message)
+          return { ok: false, error: message }
         } finally {
           inFlightKeysRef.current.delete(lockKey)
         }
-        return
       }
 
       const variantKey = buildVariantKey(product)
@@ -515,8 +527,206 @@ export function StoreProvider({ children }) {
         return nextList
       })
       showToast(`Added ${product.name} to your cart`)
+      return { ok: true }
     },
     [isAuthActive, applyBackendCartPayload, showToast],
+  )
+
+  /**
+   * Bulk-adds multiple items (e.g. from My Dream Home) into the existing cart.
+   * - Authenticated users: calls POST /api/cart/bulk-add (server-validated & priced).
+   * - Guest users: merges safely into existing aureva_guest_cart with stock clamping
+   *   and duplicate prevention, preserving all prior guest cart items.
+   */
+  const bulkAddToCart = useCallback(
+    async (entries = [], liveProductsByKey = {}) => {
+      const safeEntries = Array.isArray(entries) ? entries : []
+      if (safeEntries.length === 0) {
+        return {
+          ok: true,
+          mode: isAuthActive ? 'authenticated' : 'guest',
+          addedItems: [],
+          unavailableItems: [],
+          validationErrors: [],
+        }
+      }
+
+      if (isAuthActive) {
+        const myEpoch = authEpochRef.current
+        const payload = safeEntries.map((entry) => ({
+          productId: String(entry.productId || ''),
+          variantId: entry.variantId ? String(entry.variantId) : null,
+          selectedColor: String(entry.selectedColor || '').trim(),
+          selectedMaterial: String(entry.selectedMaterial || '').trim(),
+          quantity: Math.max(1, Math.min(99, Math.floor(Number(entry.quantity) || 1))),
+        }))
+        try {
+          const res = await bulkAddCartItems(payload)
+          if (authEpochRef.current !== myEpoch) {
+            return { ok: false, stale: true, addedItems: [], unavailableItems: [], validationErrors: [] }
+          }
+          const data = res?.data || {}
+          if (data.cart) applyBackendCartPayload(data.cart)
+          return {
+            ok: true,
+            mode: 'authenticated',
+            cart: data.cart || null,
+            addedItems: data.addedItems || [],
+            unavailableItems: data.unavailableItems || [],
+            validationErrors: data.validationErrors || [],
+          }
+        } catch (err) {
+          if (authEpochRef.current !== myEpoch) {
+            return { ok: false, stale: true, addedItems: [], unavailableItems: [], validationErrors: [] }
+          }
+          return {
+            ok: false,
+            mode: 'authenticated',
+            error: extractApiError(err, 'Unable to add collection items to your cart.'),
+            addedItems: [],
+            unavailableItems: [],
+            validationErrors: [],
+          }
+        }
+      }
+
+      // Guest mode: merge into existing guest cart preserving prior items & variants
+      // Computed outside setCartItems updater so React StrictMode never double-pushes results.
+      const addedItems = []
+      const unavailableItems = []
+      const validationErrors = []
+      const nextList = cartItemsRef.current.map((item) => ({ ...item }))
+
+      for (const entry of safeEntries) {
+        const pid = String(entry.productId || '').trim()
+        const slugKey = String(entry.slug || '').trim().toLowerCase()
+        const product =
+          liveProductsByKey[slugKey] ||
+          liveProductsByKey[pid] ||
+          activeLookupRef.current.get(pid) ||
+          activeLookupRef.current.get(slugKey)
+
+        if (!product) {
+          unavailableItems.push({
+            productId: pid || slugKey,
+            name: entry.name || slugKey || 'Product',
+            reason: 'Product could not be loaded from catalog.',
+          })
+          continue
+        }
+
+        let availableStock = Math.max(0, Number(product.stockCount ?? product.stock ?? 0))
+        let canonicalColor = String(entry.selectedColor || '').trim()
+        let canonicalMaterial = String(entry.selectedMaterial || '').trim()
+
+        if (entry.variantId) {
+          const variants = Array.isArray(product.variants) ? product.variants : []
+          const matched = variants.find((v) => String(v._id) === String(entry.variantId))
+          if (!matched) {
+            unavailableItems.push({
+              productId: product.mongoId || product.id,
+              name: product.name,
+              reason: 'Selected variant is no longer available. Please choose another option.',
+            })
+            continue
+          }
+          availableStock = Math.max(0, Number(matched.stock ?? 0))
+          canonicalColor = matched.color || canonicalColor
+          canonicalMaterial = matched.material || canonicalMaterial
+        } else if (
+          canonicalColor &&
+          Array.isArray(product.colorOptions) &&
+          product.colorOptions.length > 0
+        ) {
+          const matchedColor = product.colorOptions.find(
+            (c) => String(c.name || '').trim().toLowerCase() === canonicalColor.toLowerCase(),
+          )
+          if (!matchedColor) {
+            validationErrors.push({
+              productId: product.mongoId || product.id,
+              name: product.name,
+              reason: `Colour "${canonicalColor}" is not an available option for ${product.name}.`,
+            })
+            continue
+          }
+          canonicalColor = matchedColor.name
+        }
+
+        if (!product.inStock || availableStock <= 0) {
+          unavailableItems.push({
+            productId: product.mongoId || product.id,
+            name: product.name,
+            reason: 'Currently out of stock.',
+          })
+          continue
+        }
+
+        const requestedQty = Math.max(1, Math.min(99, Math.floor(Number(entry.quantity) || 1)))
+        const variantKey = buildVariantKey({
+          ...product,
+          selectedColor: canonicalColor,
+          selectedMaterial: canonicalMaterial,
+        })
+
+        const existingIdx = nextList.findIndex((i) => i.variantKey === variantKey)
+        const existingQty = existingIdx >= 0 ? Number(nextList[existingIdx].quantity || 0) : 0
+        const remaining = availableStock - existingQty
+
+        if (remaining <= 0) {
+          unavailableItems.push({
+            productId: product.mongoId || product.id,
+            name: product.name,
+            reason: `Already at max available stock (${availableStock}) in your cart.`,
+          })
+          continue
+        }
+
+        const qtyToAdd = Math.min(requestedQty, remaining)
+        if (existingIdx >= 0) {
+          nextList[existingIdx].quantity = existingQty + qtyToAdd
+        } else {
+          nextList.push({
+            ...product,
+            selectedColor: canonicalColor,
+            selectedMaterial: canonicalMaterial,
+            stockCount: availableStock,
+            variantKey,
+            quantity: qtyToAdd,
+          })
+        }
+
+        addedItems.push({
+          productId: product.mongoId || product.id,
+          slug: product.slug,
+          name: product.name,
+          selectedColor: canonicalColor,
+          selectedMaterial: canonicalMaterial,
+          quantity: qtyToAdd,
+          partial: qtyToAdd < requestedQty,
+        })
+
+        if (qtyToAdd < requestedQty) {
+          unavailableItems.push({
+            productId: product.mongoId || product.id,
+            name: product.name,
+            reason: `Only ${qtyToAdd} of ${requestedQty} added due to available stock (${availableStock}).`,
+          })
+        }
+      }
+
+      cartItemsRef.current = nextList
+      writeGuestCart(toGuestCartEntries(nextList))
+      setCartItems(nextList)
+
+      return {
+        ok: true,
+        mode: 'guest',
+        addedItems,
+        unavailableItems,
+        validationErrors,
+      }
+    },
+    [isAuthActive, applyBackendCartPayload],
   )
 
   const removeFromCart = useCallback(
@@ -949,6 +1159,7 @@ export function StoreProvider({ children }) {
       isCartSyncing,
       guestMergeStatus,
       addToCart,
+      bulkAddToCart,
       removeFromCart,
       updateCartQuantity,
       clearCart,
@@ -992,6 +1203,7 @@ export function StoreProvider({ children }) {
       isCartSyncing,
       guestMergeStatus,
       addToCart,
+      bulkAddToCart,
       removeFromCart,
       updateCartQuantity,
       clearCart,

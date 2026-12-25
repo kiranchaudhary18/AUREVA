@@ -29,3 +29,8 @@ export async function mergeGuestCart(items) {
   const { data } = await api.post('/cart/merge-guest', { items })
   return data
 }
+
+export async function bulkAddCartItems(items) {
+  const { data } = await api.post('/cart/bulk-add', { items })
+  return data
+}

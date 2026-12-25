@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import exploreHomePromoImg from '../../assets/images/explore-home-promo.jpg'
 import { isOfferActive, parseOfferDate } from '../../hooks/useActiveOffer'
 import { useOffer } from '../../hooks/useOffer'
 import { useLockBodyScroll } from '../../hooks/useScrollState'
@@ -9,6 +10,21 @@ import { useStore } from '../../hooks/useStore'
 
 const EDITORIAL_EASE = [0.22, 1, 0.36, 1]
 const AUTO_SLIDE_MS = 4000
+
+const EXPLORE_HOME_POPUP_SLIDE = {
+  id: 'explore-3d-home-promo',
+  isExperienceSlide: true,
+  eyebrow: 'Interactive Experience',
+  title: 'Explore 3D Home',
+  discountLabel: 'Virtual Home Visit',
+  subtitle: 'Step Inside a World Designed Around You.',
+  description:
+    'Walk through thoughtfully designed rooms in 3D, customize finishes, explore real AUREVA pieces, and build your Dream Home collection.',
+  bannerImage: exploreHomePromoImg,
+  ctaText: 'Explore 3D Home',
+  targetRoute: '/explore-home',
+  metaLabel: 'Complete Home · Living · Bedroom · Dining · Office',
+}
 
 function formatShortDate(dateValue) {
   const ms = parseOfferDate(dateValue)
@@ -39,9 +55,13 @@ export function OfferPopup() {
     () => typeof document !== 'undefined' && document.hidden,
   )
 
-  const offerCount = activeOffers.length
+  const slides = useMemo(
+    () => [EXPLORE_HOME_POPUP_SLIDE, ...activeOffers],
+    [activeOffers],
+  )
+  const offerCount = slides.length
   const safeIndex = offerCount > 0 ? currentIndex % offerCount : 0
-  const currentOffer = offerCount > 0 ? activeOffers[safeIndex] : null
+  const currentOffer = offerCount > 0 ? slides[safeIndex] : null
   const hasMultipleOffers = offerCount > 1
 
   const hasConflictingOverlay = Boolean(
@@ -51,7 +71,7 @@ export function OfferPopup() {
   const isVisible = Boolean(
     isPopupOpen &&
       currentOffer &&
-      isOfferActive(currentOffer) &&
+      (currentOffer.isExperienceSlide || isOfferActive(currentOffer)) &&
       !hasConflictingOverlay,
   )
 
@@ -114,7 +134,7 @@ export function OfferPopup() {
 
   // Close automatically if current offer expires while open
   useEffect(() => {
-    if (!isVisible || !currentOffer) return undefined
+    if (!isVisible || !currentOffer || currentOffer.isExperienceSlide) return undefined
     const endMs = parseOfferDate(currentOffer.endDate)
     if (endMs === null || Number.isNaN(endMs)) return undefined
 
@@ -180,9 +200,12 @@ export function OfferPopup() {
 
   const handleClaim = () => {
     if (!currentOffer) return
-    const targetSlug = currentOffer.slug
     dismissOffer()
-    navigate(`/offers/${targetSlug}`)
+    if (currentOffer.targetRoute) {
+      navigate(currentOffer.targetRoute)
+      return
+    }
+    navigate(`/offers/${currentOffer.slug}`)
   }
 
   const handleFocusCapture = () => {
@@ -201,9 +224,10 @@ export function OfferPopup() {
     setIsFocusInside(false)
   }
 
-  const formattedEndDate = currentOffer
-    ? formatShortDate(currentOffer.endDate)
-    : null
+  const formattedEndDate =
+    currentOffer && !currentOffer.isExperienceSlide
+      ? formatShortDate(currentOffer.endDate)
+      : null
   const slideOffset = prefersReducedMotion ? 0 : 20
 
   return (
@@ -265,7 +289,7 @@ export function OfferPopup() {
 
             {/* Left / Top Fixed-Aspect Image Stack (cross-fades without unmounting box) */}
             <div className="relative h-[220px] w-full shrink-0 overflow-hidden bg-beige sm:h-[250px] md:h-full">
-              {activeOffers.map((offer, index) => {
+              {slides.map((offer, index) => {
                 const isActive = index === safeIndex
                 return (
                   <motion.img
@@ -331,7 +355,7 @@ export function OfferPopup() {
                     className="absolute inset-0 flex flex-col justify-center text-center md:text-left"
                   >
                     <p className="font-sans text-[10px] font-medium uppercase tracking-[0.24em] text-charcoal/58">
-                      Special Offer
+                      {currentOffer.eyebrow || 'Special Offer'}
                     </p>
 
                     <h2
@@ -361,18 +385,24 @@ export function OfferPopup() {
                     </p>
 
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-sans text-[11px] uppercase tracking-[0.16em] text-charcoal/60 md:justify-start">
-                      {Array.isArray(currentOffer.applicableCategories) &&
-                        currentOffer.applicableCategories.length > 0 && (
-                          <span>
-                            {currentOffer.applicableCategories.join(' · ')}
-                          </span>
-                        )}
-                      {formattedEndDate && (
+                      {currentOffer.metaLabel ? (
+                        <span>{currentOffer.metaLabel}</span>
+                      ) : (
                         <>
-                          <span aria-hidden="true" className="text-walnut">
-                            &bull;
-                          </span>
-                          <span>Demo ends {formattedEndDate}</span>
+                          {Array.isArray(currentOffer.applicableCategories) &&
+                            currentOffer.applicableCategories.length > 0 && (
+                              <span>
+                                {currentOffer.applicableCategories.join(' · ')}
+                              </span>
+                            )}
+                          {formattedEndDate && (
+                            <>
+                              <span aria-hidden="true" className="text-walnut">
+                                &bull;
+                              </span>
+                              <span>Demo ends {formattedEndDate}</span>
+                            </>
+                          )}
                         </>
                       )}
                     </div>
@@ -422,7 +452,7 @@ export function OfferPopup() {
                       role="tablist"
                       aria-label="Select promotional offer"
                     >
-                      {activeOffers.map((offer, index) => {
+                      {slides.map((offer, index) => {
                         const isCurrent = index === safeIndex
                         return (
                           <button
