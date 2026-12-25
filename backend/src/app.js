@@ -51,7 +51,8 @@ const corsOptions = {
   origin(origin, callback) {
     // Allow non-browser clients (Postman, curl, server-to-server health checks)
     if (!origin) return callback(null, true)
-    if (origin !== '*' && env.frontendUrls.includes(origin)) {
+    const normalized = origin.trim().replace(/\/+$/, '')
+    if (normalized !== '*' && env.frontendUrls.includes(normalized)) {
       return callback(null, true)
     }
     return callback(new Error('Not allowed by CORS'))
@@ -62,6 +63,7 @@ const corsOptions = {
 }
 
 app.use(cors(corsOptions))
+app.options(/.*/, cors(corsOptions))
 
 // Request logging with sensitive query fields redacted (disabled in tests)
 if (!env.isTest) {

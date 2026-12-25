@@ -6,7 +6,12 @@ function parseAllowedOrigins(rawValue) {
   if (!rawValue) return envIsProdFallback() ? [] : ['http://localhost:5173']
   return rawValue
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) =>
+      origin
+        .trim()
+        .replace(/^['"]|['"]$/g, '')
+        .replace(/\/+$/, ''),
+    )
     .filter((origin) => Boolean(origin) && origin !== '*')
 }
 
