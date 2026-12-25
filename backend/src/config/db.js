@@ -35,29 +35,55 @@ function validateMongoUri(uri) {
   }
 }
 
+const globalCache = globalThis.__aurevaMongoCache || {
+  conn: null,
+  promise: null,
+  listenersAttached: false,
+}
+globalThis.__aurevaMongoCache = globalCache
+
 export async function connectDB() {
   validateMongoUri(env.mongoUri)
 
+  // Reuse active connection across serverless invocations
+  if (globalCache.conn && mongoose.connection.readyState === 1) {
+    return globalCache.conn
+  }
+
   mongoose.set('strictQuery', true)
 
-  try {
-    const connection = await mongoose.connect(env.mongoUri, {
-      serverSelectionTimeoutMS: 10000,
-    })
-
-    console.log(
-      `[DB] MongoDB connected: ${connection.connection.host}/${connection.connection.name}`,
-    )
-
+  if (!globalCache.listenersAttached) {
+    globalCache.listenersAttached = true
     mongoose.connection.on('error', (error) => {
       console.error('[DB] MongoDB runtime error:', error.message)
     })
-
     mongoose.connection.on('disconnected', () => {
+      globalCache.conn = null
+      globalCache.promise = null
       console.warn('[DB] MongoDB disconnected.')
     })
+  }
 
-    return connection
+  try {
+    if (!globalCache.promise) {
+      globalCache.promise = mongoose
+        .connect(env.mongoUri, {
+          serverSelectionTimeoutMS: 10000,
+        })
+        .then((connection) => {
+          globalCache.conn = connection
+          console.log(
+            `[DB] MongoDB connected: ${connection.connection.host}/${connection.connection.name}`,
+          )
+          return connection
+        })
+        .catch((error) => {
+          globalCache.promise = null
+          throw error
+        })
+    }
+
+    return await globalCache.promise
   } catch (error) {
     throw new Error(`Failed to connect to MongoDB: ${error.message}`)
   }
@@ -66,6 +92,8 @@ export async function connectDB() {
 export async function disconnectDB() {
   if (mongoose.connection.readyState !== 0) {
     await mongoose.connection.close()
+    globalCache.conn = null
+    globalCache.promise = null
     console.log('[DB] MongoDB connection closed gracefully.')
   }
 }

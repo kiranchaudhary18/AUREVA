@@ -87,6 +87,16 @@ app.use(express.urlencoded({ extended: true, limit: '1mb' }))
 app.use(sanitizeRequestBody)
 app.use(cookieParser())
 
+// Root status endpoint (helpful when opening the deployed Vercel backend URL directly)
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    service: 'AUREVA API',
+    status: 'running',
+    health: '/api/health',
+  })
+})
+
 // API route registration
 app.use('/api', apiRoutes)
 
